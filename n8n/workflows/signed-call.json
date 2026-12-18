@@ -1,0 +1,251 @@
+{
+  "id": "lendloopSignCall1",
+  "name": "LendLoop: signed call to Convex",
+  "nodes": [
+    {
+      "id": "c5764070-8a1b-53b2-9143-104db224e3ba",
+      "name": "Note ## Signed call to ",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -240
+      ],
+      "parameters": {
+        "content": "## Signed call to Convex\nSigns `timestamp.METHOD.path.body` with HMAC-SHA256. The secret stays in the Crypto credential.\n\nSafe to retry: every endpoint is idempotent.",
+        "width": 420,
+        "height": 200
+      }
+    },
+    {
+      "id": "ed862c97-6b61-564d-b129-aa4d77b110fa",
+      "name": "When called",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "method",
+              "type": "string"
+            },
+            {
+              "name": "path",
+              "type": "string"
+            },
+            {
+              "name": "body",
+              "type": "object"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "9bb74c2f-8eee-59ff-a080-02006c81167c",
+      "name": "Build text to sign",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const { method, path, body } = $json;\nconst timestamp = String(Math.floor(Date.now() / 1000));\nconst payload = method === 'POST' ? JSON.stringify(body) : '';\nreturn { json: { method, path, payload, timestamp, text: `${timestamp}.${method}.${path}.${payload}` } };"
+      }
+    },
+    {
+      "id": "2a831dcb-1d8f-55b4-8799-f0f75d8e5b6d",
+      "name": "Sign",
+      "type": "n8n-nodes-base.crypto",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "action": "hmac",
+        "type": "SHA256",
+        "value": "={{ $json.text }}",
+        "dataPropertyName": "signature",
+        "encoding": "hex"
+      },
+      "credentials": {
+        "crypto": {
+          "id": "lendloopSign0001",
+          "name": "LendLoop: sign calls to Convex"
+        }
+      }
+    },
+    {
+      "id": "c499cdf1-18c3-5839-b853-58a85ef328f9",
+      "name": "POST?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "469492a8-bc99-5638-aaa7-c73ea3b48b86",
+              "leftValue": "={{ $json.method === 'POST' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "acbef94d-68d6-55a1-9b39-5d10574ee414",
+      "name": "POST to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:3211{{ $json.path }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.payload }}"
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "c1a57154-880c-5dec-aa0d-a093515d823a",
+      "name": "GET to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        100
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=http://host.docker.internal:3211{{ $json.path }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.timestamp }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.signature }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 4,
+      "waitBetweenTries": 3000
+    }
+  ],
+  "connections": {
+    "When called": {
+      "main": [
+        [
+          {
+            "node": "Build text to sign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build text to sign": {
+      "main": [
+        [
+          {
+            "node": "Sign",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign": {
+      "main": [
+        [
+          {
+            "node": "POST?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "POST?": {
+      "main": [
+        [
+          {
+            "node": "POST to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "GET to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false
+  },
+  "active": false,
+  "pinData": {}
+}

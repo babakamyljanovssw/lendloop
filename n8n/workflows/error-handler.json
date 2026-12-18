@@ -1,0 +1,137 @@
+{
+  "id": "lendloopErrors001",
+  "name": "LendLoop: error handler",
+  "nodes": [
+    {
+      "id": "1328031a-d9bd-589b-b22a-532e0cb16531",
+      "name": "Note ## Error handler\nR",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -240
+      ],
+      "parameters": {
+        "content": "## Error handler\nRuns when another LendLoop workflow fails. Tells Convex, which shows it on the admin page and marks any unfinished message as failed.",
+        "width": 460,
+        "height": 160
+      }
+    },
+    {
+      "id": "09e2df49-9d2e-50f2-8f15-c12c53b52c66",
+      "name": "When a run fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "6345d5ba-15d4-5c38-82c5-24548c55243c",
+      "name": "Pick safe details",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Names and IDs only. Input data can hold an email address, so it isn't passed on.\nconst { execution, workflow } = $json;\nreturn { json: {\n  executionId: String(execution?.id ?? `trigger-${Date.now()}`),\n  workflow: workflow?.name ?? 'Unknown workflow',\n  node: execution?.lastNodeExecuted ?? 'Trigger',\n  message: String(execution?.error?.message ?? $json.trigger?.error?.message ?? 'No message').replace(/\\S+@\\S+/g, '[email]').slice(0, 300),\n} };"
+      }
+    },
+    {
+      "id": "a801f0fa-7eec-5686-ac72-11d745028c7b",
+      "name": "Report to Convex",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignCall1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "method": "POST",
+            "path": "/automation/incident",
+            "body": "={{ $json }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "method",
+              "displayName": "method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "path",
+              "displayName": "path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "mode": "once",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When a run fails": {
+      "main": [
+        [
+          {
+            "node": "Pick safe details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick safe details": {
+      "main": [
+        [
+          {
+            "node": "Report to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false
+  },
+  "active": false,
+  "pinData": {}
+}

@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --color-board: #1b4f8f;
+  --color-board-deep: #143c6e;
+  --color-ink: #10233b;
+  --color-steel: #5a6b80;
+  --color-line: #d5dde6;
+  --color-signal: #ffc62e;
+  --color-late: #c22f1d;
+  --font-sans: var(--font-barlow);
+  --font-display: var(--font-barlow-condensed);
+}
+
+body {
+  background: #fff;
+  color: var(--color-ink);
+  font-family: var(--font-sans), sans-serif;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-signal);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+
+/* The holes of a pegboard. */
+.pegboard {
+  background-color: var(--color-board);
+  background-image: radial-gradient(circle, var(--color-board-deep) 2px, transparent 2.5px);
+  background-size: 24px 24px;
+}
+
+dialog::backdrop {
+  background: rgb(16 35 59 / 0.55);
+}

@@ -1,0 +1,51 @@
+# n8n plus a local mail inbox. Start with: npm run n8n
+# n8n editor: http://localhost:5678   Sent emails: http://localhost:8025
+
+x-n8n: &n8n
+  image: docker.n8n.io/n8nio/n8n:2.50.14
+  environment: &n8n-env
+    N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?run "npm run setup" first}
+    N8N_DIAGNOSTICS_ENABLED: "false"
+    N8N_RUNNERS_ENABLED: "true"
+    N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+    GENERIC_TIMEZONE: Etc/UTC
+    # Failed runs are kept for debugging. They can hold an email address, so not for long.
+    EXECUTIONS_DATA_PRUNE: "true"
+    EXECUTIONS_DATA_MAX_AGE: "72"
+  volumes:
+    - n8n-data:/home/node/.n8n
+  extra_hosts:
+    - host.docker.internal:host-gateway
+
+services:
+  n8n-setup:
+    <<: *n8n
+    environment:
+      <<: *n8n-env
+      CONVEX_TO_N8N_SECRET: ${CONVEX_TO_N8N_SECRET:?run "npm run setup" first}
+      N8N_TO_CONVEX_SECRET: ${N8N_TO_CONVEX_SECRET:?run "npm run setup" first}
+      CONVEX_SITE_URL: ${CONVEX_SITE_URL:-http://host.docker.internal:3211}
+    volumes:
+      - n8n-data:/home/node/.n8n
+      - ./n8n:/lendloop:ro
+    entrypoint: ["/bin/sh", "/lendloop/setup.sh"]
+
+  n8n:
+    <<: *n8n
+    restart: unless-stopped
+    depends_on:
+      n8n-setup:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+    ports:
+      - "127.0.0.1:5678:5678"
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
+
+volumes:
+  n8n-data:

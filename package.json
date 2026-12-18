@@ -1,0 +1,38 @@
+{
+  "name": "lendloop",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "setup": "node scripts/setup.mjs",
+    "convex": "convex dev",
+    "n8n": "docker compose --env-file .env.automation up -d",
+    "n8n:stop": "docker compose --env-file .env.automation down",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p convex",
+    "n8n:export": "node scripts/export-workflows.mjs"
+  },
+  "dependencies": {
+    "@clerk/nextjs": "^7.15.1",
+    "convex": "^1.52.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@edge-runtime/vm": "^5.0.0",
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/node": "^24.19.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "convex-test": "^0.0.76",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.3",
+    "tailwindcss": "4.3.3",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
+  }
+}

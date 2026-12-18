@@ -1,0 +1,421 @@
+{
+  "id": "lendloopSendOne01",
+  "name": "LendLoop: send one message",
+  "nodes": [
+    {
+      "id": "c4edcd24-5971-537d-9f0e-fd471cbb12d8",
+      "name": "Note ## Send one messag",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -280
+      ],
+      "parameters": {
+        "content": "## Send one message, once\n1. **Claim** it in Convex. Only one run can hold a claim, so repeats stop here.\n2. Send the email. Up to 3 tries.\n3. **Report** the result. Reporting twice changes nothing.\n\nA failed send is reported, then stops the run so the error workflow fires.",
+        "width": 460,
+        "height": 220
+      }
+    },
+    {
+      "id": "ed862c97-6b61-564d-b129-aa4d77b110fa",
+      "name": "When called",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "executionId",
+              "type": "string"
+            },
+            {
+              "name": "notificationId",
+              "type": "string"
+            },
+            {
+              "name": "loanId",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "0c573342-a490-51e5-b4f4-26d381f4a170",
+      "name": "Claim in Convex",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignCall1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "method": "POST",
+            "path": "/automation/claim",
+            "body": "={{ { executionId: $json.executionId, notificationId: $json.notificationId || undefined, loanId: $json.loanId || undefined } }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "method",
+              "displayName": "method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "path",
+              "displayName": "path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "mode": "once",
+        "options": {}
+      }
+    },
+    {
+      "id": "0b23a73c-6b45-5693-8949-6c250c306f18",
+      "name": "May we send?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "075da708-180b-52e3-b886-06da64788640",
+              "leftValue": "={{ $json.proceed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "633bd2dc-3153-599d-98eb-7edb3d8dc07b",
+      "name": "Write message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        -100
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const m = $json;\nconst dates = m.startDate === m.endDate ? m.startDate : `${m.startDate} to ${m.endDate}`;\nconst texts = {\n  requested: [`${m.otherName} wants to borrow your ${m.toolName}`, `${m.otherName} would like to borrow your ${m.toolName}, ${dates}. Open LendLoop to approve or decline.`],\n  approved: [`Approved: ${m.toolName}`, `${m.otherName} said yes. The ${m.toolName} is yours ${dates}. Open LendLoop for their contact details.`],\n  declined: [`Not available: ${m.toolName}`, `The ${m.toolName} isn't available ${dates}. Other tools are listed on LendLoop.`],\n  cancelled: [`Cancelled: ${m.toolName}`, `${m.otherName} no longer needs your ${m.toolName} for ${dates}.`],\n  returned: [`Returned: ${m.toolName}`, `${m.otherName} marked the ${m.toolName} as returned. Thanks for bringing it back.`],\n  overdue: [`Please return: ${m.toolName}`, `The ${m.toolName} was due back to ${m.otherName} on ${m.endDate}. Please return it, or agree a new date together.`],\n};\nconst [subject, text] = texts[m.kind];\nreturn { json: { notificationId: m.notificationId, toEmail: m.toEmail, subject, text: `Hi ${m.toName},\\n\\n${text}\\n\\nLendLoop` } };"
+      }
+    },
+    {
+      "id": "dc16ada8-b0ce-5fc6-837d-aab62942fd0d",
+      "name": "Send email",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        -100
+      ],
+      "parameters": {
+        "fromEmail": "LendLoop <hello@lendloop.example>",
+        "toEmail": "={{ $json.toEmail }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "text",
+        "text": "={{ $json.text }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "smtp": {
+          "id": "lendloopSmtp0001",
+          "name": "LendLoop: mail server"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000
+    },
+    {
+      "id": "f6aa833d-a6e4-57e5-ab35-783018ccd79c",
+      "name": "Report sent",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        -200
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignCall1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "method": "POST",
+            "path": "/automation/result",
+            "body": "={{ { notificationId: $('Write message').item.json.notificationId, executionId: $('When called').item.json.executionId, outcome: 'sent' } }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "method",
+              "displayName": "method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "path",
+              "displayName": "path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "mode": "once",
+        "options": {}
+      }
+    },
+    {
+      "id": "de81fd05-7c27-5d57-bc24-c512636ed5b8",
+      "name": "Report failed",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.3,
+      "position": [
+        1120,
+        0
+      ],
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "lendloopSignCall1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "method": "POST",
+            "path": "/automation/result",
+            "body": "={{ { notificationId: $('Write message').item.json.notificationId, executionId: $('When called').item.json.executionId, outcome: 'failed', error: 'The mail server refused the message.' } }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "method",
+              "displayName": "method",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "path",
+              "displayName": "path",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string"
+            },
+            {
+              "id": "body",
+              "displayName": "body",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "object"
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "mode": "once",
+        "options": {}
+      }
+    },
+    {
+      "id": "fc464f0f-3420-5cc3-86b7-70ddcc3ca6e4",
+      "name": "Stop with an error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        0
+      ],
+      "parameters": {
+        "errorMessage": "An email could not be sent. The message is marked as failed in LendLoop."
+      }
+    },
+    {
+      "id": "b1d8149d-9153-5131-8af3-11b7f7147595",
+      "name": "Skipped",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        100
+      ],
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "return { json: { skipped: true, reason: $json.reason } };"
+      }
+    }
+  ],
+  "connections": {
+    "When called": {
+      "main": [
+        [
+          {
+            "node": "Claim in Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claim in Convex": {
+      "main": [
+        [
+          {
+            "node": "May we send?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "May we send?": {
+      "main": [
+        [
+          {
+            "node": "Write message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skipped",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write message": {
+      "main": [
+        [
+          {
+            "node": "Send email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send email": {
+      "main": [
+        [
+          {
+            "node": "Report sent",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Report failed": {
+      "main": [
+        [
+          {
+            "node": "Stop with an error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "saveManualExecutions": false
+  },
+  "active": false,
+  "pinData": {}
+}
